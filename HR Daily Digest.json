@@ -1,0 +1,152 @@
+{
+  "name": "HR Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2ab99402-2d71-4081-bea4-abe3dbe93d68",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1wX-mbp9Cl5g7vO51P6nuZFh7SWncOssBc_mAJKRQDNM",
+          "mode": "list",
+          "cachedResultName": "HR Helpdesk",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1wX-mbp9Cl5g7vO51P6nuZFh7SWncOssBc_mAJKRQDNM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1wX-mbp9Cl5g7vO51P6nuZFh7SWncOssBc_mAJKRQDNM/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "574511aa-7fca-404f-870d-9a79c8e0db1a",
+      "name": "Get row(s) in sheet",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "zBnoW3TxYcLN7C1j",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.ticket_id);\nconst now = new Date();\nconst isOpen = r => !['Resolved', 'Closed'].includes(r.status);\nconst ageDays = r => Math.floor((now - new Date(r.created_at)) / 86400000);\nconst active = rows.filter(isOpen);\nconst urgent = active.filter(r => r.priority === 'high');\nconst overdue = active.filter(r => ageDays(r) >= 3);\nconst unassigned = active.filter(r => !r.assigned_to);\n\nconst line = r => `- ${r.ticket_id} | ${r.priority} | ${r.status || 'Open'} | ${r.assigned_to || 'Unassigned'} | ${ageDays(r)} day(s) | ${(r.summary || '').slice(0, 80)}`;\nconst section = (title, arr) => `${title} (${arr.length})\\n` + (arr.length ? arr.map(line).join('\\n') : '- none') + '\\n';\n\nconst text = [\n  'HR Helpdesk daily summary',\n  `Open tickets: ${active.length}`,\n  '',\n  section('URGENT (high priority, not closed)', urgent),\n  section('OVERDUE (open 3 or more days)', overdue),\n  section('UNASSIGNED', unassigned),\n  'Open the HR Helpdesk sheet or the HR Assistant to act on them.'\n].join('\\n');\n\nreturn [{ json: { text, urgentCount: urgent.length, activeCount: active.length } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a736a6f0-6291-48d7-8856-7ad6e7cf9615",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "amishra63200@gmail.com",
+        "subject": "=HR daily summary: {{ $json.urgentCount }} urgent, {{ $json.activeCount }} open",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "0e6d2ca0-7ea0-4fa5-9493-d573b700e545",
+      "name": "Send a message",
+      "webhookId": "a9ba630b-3310-44d2-b5ef-46dc547a548c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Ip849EFVjTp0QGb4",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "active": false
+}
