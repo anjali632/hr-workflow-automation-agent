@@ -1,0 +1,351 @@
+{
+  "name": "HR Leave Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "id": "25b869fb-da8d-4fff-b2da-2e2b64b5c786",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leave_requests"
+        },
+        "options": {}
+      },
+      "id": "f0cb5521-a720-4ee0-a207-c283177aa0dd",
+      "name": "Get leave requests",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "employees"
+        },
+        "options": {}
+      },
+      "id": "3c2c0744-30e3-4bd5-b84a-18d0cacec8e3",
+      "name": "Get employees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const employees = $('Get employees').all().map(i => i.json);\nconst out = [];\nfor (const { json: r } of $('Get leave requests').all()) {\n  const status = String(r.status || '').trim();\n  if (!r.request_id || !['Approved', 'Rejected'].includes(status)) continue;\n  if (String(r.notified || '').trim().toLowerCase() === 'yes') continue;\n  const emp = employees.find(e => String(e.emp_id).trim() === String(r.emp_id).trim());\n  const email = String((emp && emp.email) || '').trim();\n  if (!email.includes('@')) continue;\n  out.push({ json: { request_id: r.request_id, email,\n    subject: `Your leave request ${r.request_id} is ${status}`,\n    message: `Hello ${emp.name},\\n\\nYour ${r.type} leave from ${r.start} to ${r.end} is ${status}.\\n\\nIf you have a question, please speak to your Store Manager.` } });\n}\nreturn out;\n"
+      },
+      "id": "a6aa4661-f959-476f-8ad0-c8cde70dede0",
+      "name": "Find new decisions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "2ef5030d-cbca-44fb-9f96-2513c9ab841e",
+      "name": "Email employee",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e9830aa-2d12-434e-bb46-d2d1b439331e",
+              "name": "request_id",
+              "value": "={{ $('Find new decisions').item.json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d5c0cbb3-7d86-4dc6-b53c-03f3c6de48cd",
+              "name": "notified",
+              "value": "yes",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "baeb4ea5-0289-454b-8097-e775a02ee44c",
+      "name": "Prepare update",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "leave_requests"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "request_id"
+          ],
+          "schema": [
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "emp_id",
+              "displayName": "emp_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "type",
+              "displayName": "type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start",
+              "displayName": "start",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end",
+              "displayName": "end",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "days",
+              "displayName": "days",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "save",
+              "displayName": "save",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reply",
+              "displayName": "reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e5f21121-79d2-405b-b030-9902bc2d1b37",
+      "name": "Mark as notified",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Get leave requests",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get leave requests": {
+      "main": [
+        [
+          {
+            "node": "Get employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get employees": {
+      "main": [
+        [
+          {
+            "node": "Find new decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find new decisions": {
+      "main": [
+        [
+          {
+            "node": "Email employee",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email employee": {
+      "main": [
+        [
+          {
+            "node": "Prepare update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare update": {
+      "main": [
+        [
+          {
+            "node": "Mark as notified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false
+}
